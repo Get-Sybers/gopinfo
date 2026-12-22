@@ -38,6 +38,9 @@ const (
 	// MaxSize bounds what Decode accepts: property lists are configuration,
 	// not bulk data.
 	MaxSize = 64 << 20
+	// maxShared is how far a binary property list may unfold beyond its own
+	// size by referring to one array or dict from several places.
+	maxShared = 1 << 20
 )
 
 // appleEpoch is 2001-01-01T00:00:00Z, the zero of a plist date.
@@ -66,11 +69,41 @@ type binDecoder struct {
 	nObjects uint64
 	table    uint64
 	visiting map[uint64]bool
+	scalars  map[int]any // strings and data by offset: many references, one value
+	left     int         // values and bytes still to be handed out
+}
+
+// spend takes n values or bytes off what is left. A file that refers to each
+// array and dict once cannot run out: every reference and every byte is there
+// in it. Without the bound a few hundred bytes of arrays, each holding the
+// next one twice, unfold without end.
+func (d *binDecoder) spend(n int) error {
+	if n > d.left {
+		return errors.New("plist: shared objects unfold to too many values")
+	}
+	d.left -= n
+	return nil
+}
+
+// scalar returns the string or data of size bytes at off, made once however
+// often it is referred to.
+func (d *binDecoder) scalar(off, size int, read func() any) (any, error) {
+	if v, ok := d.scalars[off]; ok {
+		return v, nil
+	}
+	if err := d.spend(size); err != nil {
+		return nil, err
+	}
+	v := read()
+	d.scalars[off] = v
+	return v, nil
 }
 
 // DecodeBinary parses a bplist00 property list. Every offset and count is
-// bounds-checked; a reference cycle or a nesting deeper than maxDepth is
-// an error.
+// bounds-checked; a reference cycle, a nesting deeper than maxDepth, or
+// shared arrays and dicts that unfold far beyond the file's size are an
+// error. Data referred to more than once is one slice: read it, do not write
+// to it.
 func DecodeBinary(b []byte) (any, error) {
 	if !IsBinary(b) {
 		return nil, errors.New("plist: not a binary property list")
@@ -86,6 +119,8 @@ func DecodeBinary(b []byte) (any, error) {
 		nObjects: binary.BigEndian.Uint64(t[8:16]),
 		table:    binary.BigEndian.Uint64(t[24:32]),
 		visiting: map[uint64]bool{},
+		scalars:  map[int]any{},
+		left:     len(b) + maxShared,
 	}
 	top := binary.BigEndian.Uint64(t[16:24])
 	if d.offSize < 1 || d.offSize > 8 || d.refSize < 1 || d.refSize > 8 {
@@ -214,7 +249,7 @@ func (d *binDecoder) object(ref uint64, depth int) (any, error) {
 		if p+n > limit {
 			return nil, fmt.Errorf("plist: data of %d bytes at %d", n, off)
 		}
-		return append([]byte(nil), d.b[p:p+n]...), nil
+		return d.scalar(off, n, func() any { return append([]byte(nil), d.b[p:p+n]...) })
 	case 0x5: // ASCII string
 		n, p, err := d.count(off)
 		if err != nil {
@@ -223,7 +258,7 @@ func (d *binDecoder) object(ref uint64, depth int) (any, error) {
 		if p+n > limit {
 			return nil, fmt.Errorf("plist: string of %d bytes at %d", n, off)
 		}
-		return string(d.b[p : p+n]), nil
+		return d.scalar(off, n, func() any { return string(d.b[p : p+n]) })
 	case 0x6: // UTF-16BE string
 		n, p, err := d.count(off)
 		if err != nil {
@@ -232,11 +267,13 @@ func (d *binDecoder) object(ref uint64, depth int) (any, error) {
 		if p+2*n > limit {
 			return nil, fmt.Errorf("plist: utf-16 string of %d units at %d", n, off)
 		}
-		units := make([]uint16, n)
-		for i := range units {
-			units[i] = binary.BigEndian.Uint16(d.b[p+2*i:])
-		}
-		return string(utf16.Decode(units)), nil
+		return d.scalar(off, 2*n, func() any {
+			units := make([]uint16, n)
+			for i := range units {
+				units[i] = binary.BigEndian.Uint16(d.b[p+2*i:])
+			}
+			return string(utf16.Decode(units))
+		})
 	case 0x8: // UID, n+1 bytes
 		size := int(marker&0x0f) + 1
 		if off+1+size > limit {
@@ -253,6 +290,9 @@ func (d *binDecoder) object(ref uint64, depth int) (any, error) {
 		}
 		if d.visiting[ref] {
 			return nil, errors.New("plist: reference cycle")
+		}
+		if err := d.spend(n); err != nil {
+			return nil, err
 		}
 		d.visiting[ref] = true
 		defer delete(d.visiting, ref)
@@ -276,6 +316,9 @@ func (d *binDecoder) object(ref uint64, depth int) (any, error) {
 		}
 		if d.visiting[ref] {
 			return nil, errors.New("plist: reference cycle")
+		}
+		if err := d.spend(2 * n); err != nil {
+			return nil, err
 		}
 		d.visiting[ref] = true
 		defer delete(d.visiting, ref)
