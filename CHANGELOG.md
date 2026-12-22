@@ -23,6 +23,9 @@ All notable changes are documented here, following
   `ISOSize` reads the length an image declares, `Format` has `Container`,
   `Compression` and `Tarred`, and the signals include `unsupported`, for a
   reader that meets a method it does not know.
+- CI releases a new version by itself: once every check has passed on `main`,
+  a version in `gopinfo.go` that has no tag yet gets its tag and its GitHub
+  release (`scripts/release.sh`).
 
 ## [0.4.0] - 2026-10-21
 
