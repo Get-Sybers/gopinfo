@@ -16,4 +16,4 @@ package gopinfo
 // states which runtime produced it. It tracks the released module tag — the
 // one home for the version, bumped with each release — so an engine that
 // pins gopinfo reports the version it compiled against.
-const Version = "0.4.0"
+const Version = "0.5.0"
