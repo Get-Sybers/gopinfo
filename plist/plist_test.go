@@ -1,6 +1,7 @@
 package plist
 
 import (
+	"encoding/binary"
 	"encoding/hex"
 	"strings"
 	"testing"
@@ -74,6 +75,70 @@ func TestBinaryCorruptionNeverPanics(t *testing.T) {
 		if _, err := Decode(b[:n]); err == nil && n < len(b) {
 			t.Fatalf("truncated to %d bytes decoded without error", n)
 		}
+	}
+}
+
+// binaryOf writes objects as a binary property list, the first on top.
+func binaryOf(objects ...[]byte) []byte {
+	b := []byte("bplist00")
+	var table []byte
+	for _, o := range objects {
+		table = binary.BigEndian.AppendUint32(table, uint32(len(b)))
+		b = append(b, o...)
+	}
+	at := len(b)
+	b = append(append(b, table...), 0, 0, 0, 0, 0, 0, 4, 2)
+	for _, v := range []int{len(objects), 0, at} {
+		b = binary.BigEndian.AppendUint64(b, uint64(v))
+	}
+	return b
+}
+
+// TestBinarySharedObjects: a file may refer to an object from many places, and
+// must not unfold without end by it.
+func TestBinarySharedObjects(t *testing.T) {
+	// each holds the next one twice: 2^n values from n objects
+	doubling := func(n int, dict bool) []byte {
+		var objects [][]byte
+		for i := range n {
+			next := byte(i + 1)
+			if dict {
+				objects = append(objects, []byte{0xd2, 0, byte(n + 1), 0, byte(n + 2), 0, next, 0, next})
+			} else {
+				objects = append(objects, []byte{0xa2, 0, next, 0, next})
+			}
+		}
+		return binaryOf(append(objects, []byte{0x10, 1}, []byte("\x51a"), []byte("\x51b"))...)
+	}
+	for _, dict := range []bool{false, true} {
+		v, err := DecodeBinary(doubling(10, dict))
+		if err != nil || v == nil {
+			t.Errorf("dict %v: ten levels: %v", dict, err)
+		}
+		start := time.Now()
+		if _, err := DecodeBinary(doubling(200, dict)); err == nil {
+			t.Errorf("dict %v: 200 levels decoded", dict)
+		}
+		if d := time.Since(start); d > 5*time.Second {
+			t.Errorf("dict %v: took %s", dict, d)
+		}
+	}
+
+	// one long string and one block of data, each referred to 60,000 times
+	const refs = 60_000
+	array := []byte{0xaf, 0x12, 0, 1, 0xd4, 0xc0} // 2 * refs
+	for range refs {
+		array = append(array, 0, 1, 0, 2)
+	}
+	text := append([]byte{0x5f, 0x12, 0, 1, 0, 0}, make([]byte, 1<<16)...)
+	data := append([]byte{0x4f, 0x12, 0, 1, 0, 0}, make([]byte, 1<<16)...)
+	v, err := DecodeBinary(binaryOf(array, text, data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := Array(v)
+	if len(all) != 2*refs || len(all[refs].(string)) != 1<<16 || len(all[refs+1].([]byte)) != 1<<16 {
+		t.Errorf("%d values", len(all))
 	}
 }
 

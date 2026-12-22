@@ -6,6 +6,14 @@ All notable changes are documented here, following
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-22
+
+### Fixed
+- `plist`: a crafted binary property list of a few hundred bytes could keep `Decode` busy without end,
+  by arrays or dicts that each refer to the next one twice. What such sharing may add is now bounded,
+  and past the bound the file is an error. A file that refers to each array and dict once is never
+  refused, whatever its size. A string or data referred to from many places is decoded once.
+
 ## [0.5.0] - 2026-12-22
 
 ### Added
