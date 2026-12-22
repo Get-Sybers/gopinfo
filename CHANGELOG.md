@@ -16,6 +16,13 @@ All notable changes are documented here, following
   a structure that does not hold, a name the content contradicts, and a bound
   that stopped the checks. One bounded forward pass serves a file and a
   `tarstream` entry alike (#9).
+- `fileformat`: the archive and compressed-stream detection that `gomount` had
+  of its own, for it to import: ZIP, RAR, RAR 5, 7z, tar, CAB, ISO 9660, UDF,
+  gzip, bzip2, xz, zstd, lzip, LZMA, LZ4 and compress, and the names of a
+  compressed tar. `Sniff` and `Detect` name a format by the head of a file,
+  `ISOSize` reads the length an image declares, `Format` has `Container`,
+  `Compression` and `Tarred`, and the signals include `unsupported`, for a
+  reader that meets a method it does not know.
 
 ## [0.4.0] - 2026-10-21
 

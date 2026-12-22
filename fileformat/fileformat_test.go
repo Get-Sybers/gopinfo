@@ -87,7 +87,7 @@ var fixtures = map[string]struct {
 	"comic.cbr":                 {want: []string{"cbr"}},
 	"stored.cbr":                {want: []string{"cbr"}},
 	"encrypted.cbr":             {want: []string{"cbr", "encrypted"}},
-	"encrypted-names.cbr":       {want: []string{"rar", "encrypted"}, unseen: 1 << 20},
+	"encrypted-names.cbr":       {want: []string{"rar5", "encrypted"}, unseen: 1 << 20},
 	"comic.cb7":                 {want: []string{"cb7"}},
 	"folders.cb7":               {want: []string{"cb7"}}, // and empty ones, and an empty file
 	"stored.cb7":                {want: []string{"cb7"}},
@@ -186,7 +186,7 @@ func TestNames(t *testing.T) {
 		{"book", epub, []string{"epub"}},
 		{"book.azw3", fixture(t, "both.mobi"), []string{"mobi+kf8"}},
 		// the names in it are out of reach, so nothing contradicts
-		{"comic.cbr", fixture(t, "encrypted-names.cbr"), []string{"rar", "encrypted"}},
+		{"comic.cbr", fixture(t, "encrypted-names.cbr"), []string{"rar5", "encrypted"}},
 		{"comic.cb7", fixture(t, "comic.cb7")[:200], []string{"7z", "truncated"}},
 		{"comic.pdf", fixture(t, "comic.cb7")[:200], []string{"7z", "truncated", "name_mismatch"}},
 	} {

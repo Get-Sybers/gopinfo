@@ -1,6 +1,10 @@
-// Package fileformat names the real format of a downloaded ebook, comic or
-// audiobook from its bytes: detected by content, never by name, the rule
-// discover.OpenAuto follows. A name is only compared with what was found.
+// Package fileformat names the real format of a file from its bytes, and what
+// is wrong with it: ebooks, comics and audiobooks, and the archives and
+// compressed streams things travel in. Detected by content, never by name, the
+// rule discover.OpenAuto follows; a name is only compared with what was found.
+//
+// Sniff names a format by the head of a file alone. Identify also reads the
+// structure behind it.
 //
 // Identify makes one forward pass over an io.Reader, so an entry of `gomount
 // stream`'s tar (gopinfo/tarstream) reads the same as a file on disk and gets
@@ -29,6 +33,9 @@
 //     of another kind that embeds a PDF that early is one too.
 //   - DRM is looked for in the formats below that say so in the clear: PDF,
 //     MOBI, EPUB, LIT, M4B and M4A, and the passwords of ZIP, RAR and 7z.
+//   - Compressed streams, tar, CAB, ISO 9660 and UDF are named by their head
+//     alone: no signal says they are whole. A caller that unpacks a compressed
+//     stream gives the head of that to Sniff, and Format.Tarred has the name.
 //   - The contents are not validated: no checksum of a member is checked.
 package fileformat
 
@@ -66,26 +73,57 @@ const (
 	MP3     Format = "mp3"
 )
 
-// What a file is when it is not one of those but still recognised: a
-// container holding something else, or a Windows program.
+// The archives, when they are not one of the formats above.
 const (
 	ZIP      Format = "zip"
-	RAR      Format = "rar"
+	RAR      Format = "rar" // the 1.5–4.x format
+	RAR5     Format = "rar5"
 	SevenZip Format = "7z"
-	MP4      Format = "mp4" // an ISO base media file of another brand
-	PE       Format = "pe"
+	Tar      Format = "tar"
+	CAB      Format = "cab"
+	ISO9660  Format = "iso9660" // UDF beside it included
+	UDF      Format = "udf"     // UDF alone
+)
+
+// The compressed streams, and what each is called when it holds a tar.
+const (
+	Gzip     Format = "gzip"
+	Bzip2    Format = "bzip2"
+	XZ       Format = "xz"
+	Zstd     Format = "zstd"
+	Lzip     Format = "lzip"
+	LZMA     Format = "lzma"
+	LZ4      Format = "lz4"
+	Compress Format = "compress" // .Z
+
+	TarGzip  Format = "tar.gz"
+	TarBzip2 Format = "tar.bz2"
+	TarXZ    Format = "tar.xz"
+	TarZstd  Format = "tar.zst"
+	TarLzip  Format = "tar.lz"
+	TarLZMA  Format = "tar.lzma"
+	TarLZ4   Format = "tar.lz4"
+	TarZ     Format = "tar.Z"
+)
+
+// What else is recognised, so that a mismatch can say what a file is.
+const (
+	MP4 Format = "mp4" // an ISO base media file of another brand
+	PE  Format = "pe"
 )
 
 // Kind is what a Signal says.
 type Kind string
 
-// The signals beside a format.
+// The signals beside a format. They are the vocabulary for whoever reads the
+// contents too, as gomount does.
 const (
-	Encrypted Kind = "encrypted"     // a password or DRM keeps some of the content unread
-	Truncated Kind = "truncated"     // the file ends before its own structure does
-	Corrupt   Kind = "corrupt"       // its structure does not hold
-	Mismatch  Kind = "name_mismatch" // the content contradicts Options.Name
-	Limit     Kind = "limit"         // a bound stopped the checks: no other signal is no proof
+	Encrypted   Kind = "encrypted"     // a password or DRM keeps some of the content unread
+	Truncated   Kind = "truncated"     // the file ends before its own structure does
+	Corrupt     Kind = "corrupt"       // its structure or a checksum does not hold
+	Unsupported Kind = "unsupported"   // a method the reader does not know keeps some of the content unread
+	Mismatch    Kind = "name_mismatch" // the content contradicts Options.Name
+	Limit       Kind = "limit"         // a bound stopped the checks: no other signal is no proof
 )
 
 // Signal is one thing found beside the format.
@@ -222,13 +260,41 @@ type detector struct {
 	examine func(*source, *Result) error
 }
 
+// SniffLen is the head that Sniff needs to tell every archive and compressed
+// stream: an ISO 9660 descriptor sits at 32 KiB, every other magic in the first
+// 512 bytes.
+const SniffLen = isoDescriptors + 6
+
+// Sniff names the format of a file by its first bytes, Unknown when they are
+// none here. It sees the container, not what it holds: an EPUB is a ZIP, a
+// tar.gz a gzip, a KF8 a MOBI. Format.Container keeps to what can be opened.
+func Sniff(head []byte) Format {
+	for _, d := range detectors {
+		if d.match(head) {
+			return d.format
+		}
+	}
+	return Unknown
+}
+
 // detectors, in order: magics at a fixed offset first, then the formats that
-// allow something in front of theirs.
+// allow something in front of theirs, and the one without a magic last.
 var detectors = []detector{
 	{ZIP, isZIP, examineZIP},
 	{RAR, magic(0, rar4Magic), examineRAR4},
-	{RAR, magic(0, rar5Magic), examineRAR5},
+	{RAR5, magic(0, rar5Magic), examineRAR5},
 	{SevenZip, magic(0, sevenMagic), examine7z},
+	{Gzip, isGzip, examineNothing},
+	{Bzip2, isBzip2, examineNothing},
+	{XZ, magic(0, "\xfd7zXZ\x00"), examineNothing},
+	{Zstd, magic(0, "\x28\xb5\x2f\xfd"), examineNothing},
+	{Lzip, magic(0, "LZIP\x01"), examineNothing},
+	{LZ4, isLZ4, examineNothing},
+	{Compress, isCompress, examineNothing},
+	{CAB, isCAB, examineNothing},
+	{Tar, isTar, examineNothing},
+	{ISO9660, magic(isoDescriptors+1, "CD001"), examineNothing},
+	{UDF, magic(isoDescriptors+1, "BEA01"), examineNothing}, // what UDF opens with
 	{MOBI, magic(60, "BOOKMOBI"), examineMOBI},
 	{PalmDoc, magic(60, "TEXtREAd"), examinePalmDoc},
 	{DjVu, isDjVu, examineDjVu},
@@ -238,6 +304,7 @@ var detectors = []detector{
 	{MP3, isMP3, examineMP3},
 	{FB2, isFB2, examineFB2},
 	{PDF, isPDF, examinePDF},
+	{LZMA, isLZMA, examineNothing},
 }
 
 func examineNothing(*source, *Result) error { return nil }
