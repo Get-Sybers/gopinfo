@@ -27,6 +27,7 @@ import "github.com/Get-Sybers/gopinfo/framework"
 | `record` | the common record shape and writer of the Linux Go tools |
 | `diskimage` | disk-image discovery, selection, naming and materialise, shared by the image-consuming tools |
 | `discover` | shared input-discovery helpers: deterministic ordering and compressed-stream sniffing |
+| `fileformat` | names an ebook, comic or audiobook's real format by content, and what is wrong with it: encrypted, truncated, misnamed |
 | `knowledge` | the image's Layer-1 knowledge store |
 | `plist` | decodes Apple property lists — the XML and binary forms |
 | `families` | the typed-event engine of the Linux matrix |
@@ -37,6 +38,45 @@ import "github.com/Get-Sybers/gopinfo/framework"
 
 The `cmd/pinfo-report` command prints a run's report. See each package's doc
 comment for detail.
+
+## Identifying a download by its content
+
+`fileformat` names a file's format from its bytes and never from its name,
+over any `io.Reader`: a file, or an entry of `gomount stream`'s tar.
+
+```go
+err := tarstream.Each(os.Stdin, func(e tarstream.Entry) error {
+	r, err := fileformat.Identify(e.R, fileformat.Options{Name: e.Name, Size: e.Size})
+	if err != nil {
+		return err // a failed read; a damaged file is a signal
+	}
+	if r.Format == fileformat.Unknown || r.Has(fileformat.Encrypted) || r.Has(fileformat.Mismatch) {
+		quarantine(e.Name, r)
+	}
+	return nil
+})
+```
+
+| `Format` | |
+|---|---|
+| `epub` `mobi` `kf8` `mobi+kf8` `palmdoc` `pdf` `fb2` `fb2.zip` `djvu` `lit` | ebooks; `kf8` is AZW3, `mobi+kf8` a file holding both |
+| `cbz` `cbr` `cb7` | an archive whose members are images, with nothing beside them but the likes of `ComicInfo.xml` |
+| `m4b` `m4a` `mp3` | audio |
+| `zip` `rar` `7z` `mp4` `pe` | recognised, but none of the above: another archive, another MP4, a Windows program |
+| `unknown` | none of these |
+
+| `Signal` | |
+|---|---|
+| `encrypted` | a password, or DRM: a PDF's `/Encrypt`, a MOBI's encryption type, an EPUB's `encryption.xml` when it covers more than fonts, protected tracks, locked archive members |
+| `truncated` | the file ends before its own structure does |
+| `corrupt` | that structure does not hold |
+| `name_mismatch` | the content contradicts the extension in `Options.Name`, if one was given |
+| `limit` | a bound, `Options.MaxRead` among them, stopped the checks, so a missing signal proves nothing |
+
+Memory stays bounded; a stream is read through to its end, where most of the
+signals are, and a seekable file is skipped through. The package comment lists
+what is not seen, such as compressed RAR and 7z members being judged by their
+names alone.
 
 ## Evidence-asset identity on the record envelope
 

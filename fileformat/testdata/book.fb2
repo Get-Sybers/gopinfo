@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
+<description>
+    <title-info>
+        <genre>antique</genre>
+        <author><first-name></first-name><last-name>Unknown</last-name></author>
+        <book-title>A short book</book-title>
+        <lang>und</lang>
+    </title-info>
+    <document-info>
+        <author><first-name></first-name><last-name>Unknown</last-name></author>
+        <program-used>calibre 7.6.0</program-used>
+        <date>22.12.2026</date>
+        <id>f40ca70b-b076-4f2b-b889-bbb5df4c9770</id>
+        <version>1.0</version>
+    </document-info>
+    <publish-info>
+    </publish-info>
+</description>
+<body>
+<section>
+<p><strong>One</strong></p>
+<p>It began.</p>
+</section>
+<section>
+<p><strong>Two</strong></p>
+<p>It ended.</p>
+</section>
+</body>
+
+</FictionBook>

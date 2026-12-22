@@ -1,7 +1,8 @@
 // Package gopinfo is the shared parser-infrastructure module of the get-sybers
 // DFIR Go tools: the batch runtime (gopinfo/batch), the record envelope and
 // writers (gopinfo/record), timestamp normalisation (gopinfo/tstamp), discovery
-// helpers (gopinfo/discover) and the `gomount stream` tar consumer
+// helpers (gopinfo/discover), content-based format identification
+// (gopinfo/fileformat) and the `gomount stream` tar consumer
 // (gopinfo/tarstream).
 //
 // The module carries no synthetic identifiers and derives nothing: parsers

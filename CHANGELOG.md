@@ -7,6 +7,12 @@ All notable changes are documented here, following
 ## [Unreleased]
 
 ### Added
+- `fileformat`: names the format of an ebook, comic or audiobook by its
+  content, never its name: EPUB, MOBI/AZW, KF8 (AZW3), PalmDoc, PDF, FB2 (also
+  zipped), DjVu, LIT, CBZ, CBR, CB7, M4B, M4A and MP3, and `unknown` for what
+  is none of them. Beside the format it signals encryption or DRM, truncation,
+  a structure that does not hold, and a name the content contradicts. One
+  bounded forward pass serves a file and a `tarstream` entry alike (#9).
 - Evidence-asset identity on the record envelope: `record.Origin` gains
   `ImageSHA256`, `DiskSerial`, `DiskID` (image/disk-scoped) and `VolumeGUID`,
   `PartGUID`, `PartOffset` (volume-scoped), additive and `omitempty`. The
