@@ -27,6 +27,7 @@ import "github.com/Get-Sybers/gopinfo/framework"
 | `record` | the common record shape and writer of the Linux Go tools |
 | `diskimage` | disk-image discovery, selection, naming and materialise, shared by the image-consuming tools |
 | `discover` | shared input-discovery helpers: deterministic ordering and compressed-stream sniffing |
+| `fileformat` | names a file's real format by content (ebooks, comics, audiobooks, archives, compressed streams), and what is wrong with it: encrypted, truncated, misnamed |
 | `knowledge` | the image's Layer-1 knowledge store |
 | `plist` | decodes Apple property lists — the XML and binary forms |
 | `families` | the typed-event engine of the Linux matrix |
@@ -37,6 +38,56 @@ import "github.com/Get-Sybers/gopinfo/framework"
 
 The `cmd/pinfo-report` command prints a run's report. See each package's doc
 comment for detail.
+
+## Identifying a download by its content
+
+`fileformat` names a file's format from its bytes and never from its name,
+over any `io.Reader`: a file, or an entry of `gomount stream`'s tar.
+
+```go
+err := tarstream.Each(os.Stdin, func(e tarstream.Entry) error {
+	r, err := fileformat.Identify(e.R, fileformat.Options{Name: e.Name, Size: e.Size})
+	if err != nil {
+		return err // a failed read; a damaged file is a signal
+	}
+	if r.Format == fileformat.Unknown || r.Has(fileformat.Encrypted) || r.Has(fileformat.Mismatch) {
+		quarantine(e.Name, r)
+	}
+	return nil
+})
+```
+
+| `Format` | |
+|---|---|
+| `epub` `mobi` `kf8` `mobi+kf8` `palmdoc` `pdf` `fb2` `fb2.zip` `djvu` `lit` | ebooks; `kf8` is AZW3, `mobi+kf8` a file holding both |
+| `cbz` `cbr` `cb7` | an archive whose members are images, with nothing beside them but the likes of `ComicInfo.xml` |
+| `m4b` `m4a` `mp3` | audio |
+| `zip` `rar` `rar5` `7z` `tar` `cab` `iso9660` `udf` | another archive |
+| `gzip` `bzip2` `xz` `zstd` `lzip` `lzma` `lz4` `compress` | a compressed stream; `tar.gz` to `tar.Z` name one that holds a tar, for a caller that has unpacked it |
+| `mp4` `pe` | another MP4, a Windows program |
+| `unknown` | none of these |
+
+| `Signal` | |
+|---|---|
+| `encrypted` | a password, or DRM: a PDF's `/Encrypt`, a MOBI's encryption type, an EPUB's `encryption.xml` when it covers more than fonts, protected tracks, locked archive members |
+| `truncated` | the file ends before its own structure does |
+| `corrupt` | that structure does not hold |
+| `unsupported` | for whoever unpacks the contents: a method it does not know. `Identify` never gives it |
+| `name_mismatch` | the content contradicts the extension in `Options.Name`, if one was given |
+| `limit` | a bound, `Options.MaxRead` among them, stopped the checks, so a missing signal proves nothing |
+
+Memory stays bounded; a stream is read through to its end, where most of the
+signals are, and a seekable file is skipped through. The package comment lists
+what is not seen, such as compressed RAR and 7z members being judged by their
+names alone.
+
+Tar, CAB, ISO 9660, UDF and the compressed streams are named by their head
+alone: no signal says whether they are whole.
+
+`Sniff` names a format by the first `SniffLen` bytes, and `Detect` by those of
+an `io.ReaderAt`. They see the container, so an EPUB is a `zip`;
+`Format.Container` is empty for what is no archive or compressed stream. The
+names and signals are the ones `gomount` reports, for it to import.
 
 ## Evidence-asset identity on the record envelope
 

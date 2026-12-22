@@ -29,6 +29,19 @@ Makefile text eol=lf
 *.dat binary
 *.docx binary
 *.bin binary
+*.epub binary
+*.mobi binary
+*.azw3 binary
+*.prc binary
+*.lit binary
+*.djvu binary
+*.pdf binary
+*.cbz binary
+*.cbr binary
+*.cb7 binary
+*.m4b binary
+*.mp3 binary
+*.lzma binary
 
 # CI scaffolding never ships in an archive export
 .github/ export-ignore

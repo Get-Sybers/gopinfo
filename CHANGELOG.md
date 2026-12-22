@@ -6,6 +6,48 @@ All notable changes are documented here, following
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
+### Added
+- `fileformat`: names the format of an ebook, comic or audiobook by its
+  content, never its name: EPUB, MOBI/AZW, KF8 (AZW3), PalmDoc, PDF, FB2 (also
+  zipped), DjVu, LIT, CBZ, CBR, CB7, M4B, M4A and MP3, and `unknown` for what
+  is none of them. Beside the format it signals encryption or DRM, truncation,
+  a structure that does not hold, a name the content contradicts, and a bound
+  that stopped the checks. One bounded forward pass serves a file and a
+  `tarstream` entry alike (#9).
+- `fileformat`: the archive and compressed-stream detection that `gomount` had
+  of its own, for it to import: ZIP, RAR, RAR 5, 7z, tar, CAB, ISO 9660, UDF,
+  gzip, bzip2, xz, zstd, lzip, LZMA, LZ4 and compress, and the names of a
+  compressed tar. `Sniff` and `Detect` name a format by the head of a file,
+  `ISOSize` reads the length an image declares, `Format` has `Container`,
+  `Compression` and `Tarred`, and the signals include `unsupported`, for a
+  reader that meets a method it does not know.
+
+## [0.4.0] - 2026-10-21
+
+Merged to `main` but never tagged: 0.5.0 is the first release that carries it.
+
+### Added
+- The batch analogue of the `framework` stamp hook of 0.3.0, on the `batch`
+  runtime (`Tool.Stamp`, same signature): a binding may supply a per-item stamp — typically a
+  registry-sourced spindle (`host.id` / `disk_serial` / `volume_guid` /
+  `image_sha256`) the engine reads from byakugan's `L1-physical.db` — which the
+  runtime merges beneath the stamp it resolves from the stage manifest and the
+  knowledge store, then applies through the item's stamping `record.Writer`.
+  The injection is fill-only (`record.Stamp.Fill`): it completes only the
+  `Origin`/`Host` fields the manifest/knowledge join left blank and never
+  overwrites them (decision 14), so on loose evidence the injected spindle
+  becomes the record `Origin`, matching byakugan's own `l1physical.Stamp`.
+  Opt-in; `gopinfo` stays stdlib-only — the SQLite-backed registry lives in
+  byakugan's `go/l1physical` module, engine-side. The L1-physical phase-2
+  injection point (byakugan#136).
+- `record.Stamp.Fill`: a fill-only merge of two stamps (field by field across
+  `Origin` and `Host`), the primitive the batch hook layers an injected
+  spindle beneath the runtime-resolved stamp with.
+
+## [0.3.0] - 2026-10-19
+
 ### Added
 - Evidence-asset identity on the record envelope: `record.Origin` gains
   `ImageSHA256`, `DiskSerial`, `DiskID` (image/disk-scoped) and `VolumeGUID`,
@@ -21,22 +63,6 @@ All notable changes are documented here, following
   can supply a per-item `Origin` and `Host` to brand its records with, the
   framework analogue of the batch runtime's manifest join. Opt-in; a tool that
   sets no hook is unaffected.
-- The batch analogue of that hook on the `batch` runtime (`Tool.Stamp`, same
-  signature): a binding may supply a per-item stamp — typically a
-  registry-sourced spindle (`host.id` / `disk_serial` / `volume_guid` /
-  `image_sha256`) the engine reads from byakugan's `L1-physical.db` — which the
-  runtime merges beneath the stamp it resolves from the stage manifest and the
-  knowledge store, then applies through the item's stamping `record.Writer`.
-  The injection is fill-only (`record.Stamp.Fill`): it completes only the
-  `Origin`/`Host` fields the manifest/knowledge join left blank and never
-  overwrites them (decision 14), so on loose evidence the injected spindle
-  becomes the record `Origin`, matching byakugan's own `l1physical.Stamp`.
-  Opt-in; `gopinfo` stays stdlib-only — the SQLite-backed registry lives in
-  byakugan's `go/l1physical` module, engine-side. The L1-physical phase-2
-  injection point (byakugan#136).
-- `record.Stamp.Fill`: a fill-only merge of two stamps (field by field across
-  `Origin` and `Host`), the primitive the batch hook layers an injected
-  spindle beneath the runtime-resolved stamp with.
 - The conformance gate of the get-sybers standard (DX_DFIR
   `docs/reference/build-and-test.md`): `make conform` (gofmt, vet, build,
   shuffled tests with coverage, `go mod tidy -diff`, cross-compile targets, a
@@ -49,23 +75,40 @@ All notable changes are documented here, following
   security policy and a pull-request template.
 
 ### Fixed
-- The stale `gopinfo.Version` constant (`0.1.0` → `0.4.0`), so the batch
+- The stale `gopinfo.Version` constant (`0.1.0` → `0.3.0`), so the batch
   summary's `pinfo` key and `pinfo-report --version` report the real runtime
-  version the record tree was produced by.
+  version the record tree was produced by. 0.2.0 and 0.2.1 report `0.1.0`.
 - The findings the new lint gate surfaced: unchecked writes made explicit,
   `errors.Is` for the `io.EOF` comparison in `plist`, and a test fixture built
   with `slices.Concat` instead of an aliasing `append`.
 
 ## [0.2.1] - 2026-10-03
 
-The last release before this changelog was started; see the git history for
-this and the earlier tags.
+### Changed
+- The `go` directive is raised from 1.26.0 to 1.27.1 (#3).
 
 ## [0.2.0] - 2026-10-03
 
+### Changed
+- **The module path is `github.com/Get-Sybers/gopinfo`**, capitalised as the
+  organisation is; it was `github.com/get-sybers/gopinfo`. Every import of the
+  module has to follow.
+- Package documentation describes a plain Go library, no longer one tied to
+  container images. No behaviour changes.
+
 ## [0.1.0] - 2026-09-28
 
-[Unreleased]: https://github.com/Get-Sybers/gopinfo/compare/v0.2.1...HEAD
+### Added
+- `gopinfo` as a standalone module, standard library only: the shared core the
+  get-sybers tools import instead of copying. Packages `framework`, `batch`,
+  `record`, `diskimage`, `discover`, `knowledge`, `plist`, `families`,
+  `tarstream`, `tstamp`, `toolkit` and `report`, and the `pinfo-report`
+  command (#1).
+
+[Unreleased]: https://github.com/Get-Sybers/gopinfo/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Get-Sybers/gopinfo/compare/78a7f41...v0.5.0
+[0.4.0]: https://github.com/Get-Sybers/gopinfo/compare/v0.3.0...78a7f41
+[0.3.0]: https://github.com/Get-Sybers/gopinfo/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/Get-Sybers/gopinfo/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/Get-Sybers/gopinfo/compare/v0.1.0...v0.2.0
+[0.2.0]: https://github.com/Get-Sybers/gopinfo/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Get-Sybers/gopinfo/releases/tag/v0.1.0
