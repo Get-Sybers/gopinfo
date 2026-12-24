@@ -6,7 +6,7 @@ All notable changes are documented here, following
 
 ## [Unreleased]
 
-## [0.6.0] - 2026-12-24
+## [0.7.0] - 2026-12-24
 
 ### Added
 - `fileformat`: `Result.Document` has the title and the author a PDF gives itself, as UTF-8 without
