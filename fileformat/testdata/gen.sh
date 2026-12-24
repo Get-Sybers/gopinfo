@@ -39,7 +39,13 @@ Image.new("RGB", (16, 24), (9, 9, 9)).save("p.ppm")
 c = canvas.Canvas("plain.pdf", invariant=1)
 c.drawString(72, 720, "A short book")
 c.save()
+c = canvas.Canvas("titled.pdf", invariant=1)
+c.setTitle("Повість (in two sentences) \U0001f4d6")
+c.setAuthor("Zoë Šašek\u2013Łuk")
+c.drawString(72, 720, "A short book")
+c.save()
 PY
+cp titled.pdf "$here/titled.pdf"
 cp plain.pdf "$here/plain.pdf"
 qpdf --deterministic-id --linearize plain.pdf "$here/linearised.pdf"
 qpdf --deterministic-id --object-streams=generate plain.pdf "$here/xref-stream.pdf"

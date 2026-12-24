@@ -81,6 +81,13 @@ signals are, and a seekable file is skipped through. The package comment lists
 what is not seen, such as compressed RAR and 7z members being judged by their
 names alone.
 
+Of a PDF, `Result.Document` has the `Title` and the `Author` the file gives
+itself, as UTF-8 in one line without control characters: from the document
+information dictionary, and from the XMP metadata where that has none.
+`TitleUnreadable` and `AuthorUnreadable` tell a value that is no valid text, or
+could not be reached, from none at all. An encrypted PDF's stay empty beside
+its `encrypted` signal.
+
 Tar, CAB, ISO 9660, UDF and the compressed streams are named by their head
 alone: no signal says whether they are whole.
 

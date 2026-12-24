@@ -77,6 +77,7 @@ var fixtures = map[string]struct {
 	"book.djvu":                 {want: []string{"djvu"}},
 	"page.djvu":                 {want: []string{"djvu"}},
 	"plain.pdf":                 {want: []string{"pdf"}, unseen: 1},
+	"titled.pdf":                {want: []string{"pdf"}, unseen: 1},
 	"linearised.pdf":            {want: []string{"pdf"}},
 	"xref-stream.pdf":           {want: []string{"pdf"}, unseen: 1},
 	"encrypted.pdf":             {want: []string{"pdf", "encrypted"}, unseen: 1},

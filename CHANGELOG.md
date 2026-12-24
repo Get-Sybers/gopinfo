@@ -6,6 +6,15 @@ All notable changes are documented here, following
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-24
+
+### Added
+- `fileformat`: `Result.Document` has the title and the author a PDF gives itself, as UTF-8 without
+  control characters. They come from the last document information dictionary, in an object stream too,
+  and from the XMP metadata where that has none. Text strings are decoded by their byte order mark,
+  as UTF-16 or UTF-8, and as PDFDocEncoding without one. `TitleUnreadable` and `AuthorUnreadable` tell
+  a value that could not be decoded or reached from none. An encrypted PDF gives neither (#13).
+
 ## [0.5.1] - 2026-12-22
 
 ### Fixed
