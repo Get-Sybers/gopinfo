@@ -11,13 +11,18 @@
 // the same answer. Of a stream whose length is not given, a file damaged twice
 // over may show the other damage.
 //
-// It holds a few hundred KiB, plus the directory of an archive, and
-// Options.MaxRead bounds the bytes read. A seekable reader is skipped through,
-// where a stream has to be read past.
+// It holds a few hundred KiB, plus the directory of an archive or an object
+// stream of a PDF, which is no more than some MiB, and Options.MaxRead bounds
+// the bytes read. A seekable reader is skipped through, where a stream has to
+// be read past.
 //
 // Beside the format, a Result carries signals: encrypted or DRM-protected,
 // truncated, corrupt, a name the content contradicts, or a bound that stopped
 // the checks. The words are those `gomount stream` uses for archives.
+//
+// Of a PDF, Result.Document has the title and the author: those of the document
+// information dictionary, and of the XMP metadata where that has none. An
+// encrypted PDF's are encrypted too, and stay empty beside that signal.
 //
 // What it does not see:
 //   - A comic is an archive whose members are images, so a ZIP of photographs
@@ -137,9 +142,25 @@ type Result struct {
 	Format  Format   `json:"format"`
 	Signals []Signal `json:"signals,omitempty"`
 
+	// Document is what the file says about itself, of a PDF alone so far.
+	Document Document `json:"document,omitzero"`
+
 	// partial: an archive's members could not all be listed, so what they
 	// make of it is open
 	partial bool
+}
+
+// Document is what a document says about itself: UTF-8 without control
+// characters, in one line, and "" for what it does not say. Whether that is
+// true, or a title at all, is for the caller to judge.
+type Document struct {
+	Title  string `json:"title,omitempty"`
+	Author string `json:"author,omitempty"` // several are joined by "; " where the format lists them
+
+	// There is a value and it is no valid text, or the place that would hold
+	// it could not be read, so an empty Title or Author does not mean none.
+	TitleUnreadable  bool `json:"title_unreadable,omitempty"`
+	AuthorUnreadable bool `json:"author_unreadable,omitempty"`
 }
 
 // Has reports whether the result carries a signal of kind k.
