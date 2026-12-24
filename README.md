@@ -149,3 +149,7 @@ replace github.com/Get-Sybers/gopinfo => ../gopinfo
 Drop the `replace` once the version you need is tagged. Merging a pull request
 that raises `Version` in `gopinfo.go` tags and releases it, once CI has passed
 on `main`.
+
+## Licence
+
+gopinfo is released under the [MIT licence](LICENSE).

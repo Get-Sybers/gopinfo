@@ -6,6 +6,10 @@ All notable changes are documented here, following
 
 ## [Unreleased]
 
+### Added
+- **MIT licence.** `LICENSE` (MIT, Copyright (c) 2026 Get-Sybers), the same text as gomount's, and a
+  licence section in the README. The `structlint` warning for a missing `LICENSE` clears.
+
 ## [0.7.0] - 2026-12-24
 
 ### Added
