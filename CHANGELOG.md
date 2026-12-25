@@ -7,12 +7,35 @@ All notable changes are documented here, following
 ## [Unreleased]
 
 ### Added
+
 - **MIT licence.** `LICENSE` (MIT, Copyright (c) 2026 Get-Sybers), the same text as gomount's, and a
   licence section in the README. The `structlint` warning for a missing `LICENSE` clears.
+
+### Changed
+
+- **CI is a caller of BalrogsGate.** `.github/workflows/ci.yml` calls BalrogsGate's reusable
+  workflows at a pinned release: the lint and docs tiers, the Go gate (structure, gofmt, vet, tidy,
+  golangci-lint, build and test on two platforms, a build for `windows/amd64` and `darwin/arm64`,
+  the `go generate` check, govulncheck), the verdict behind `all_green`, and the release of a
+  raised version. The release job reads the newest version section of this file and holds
+  `gopinfo.go` to it, so `scripts/release.sh` is gone. `make conform` stays as the gate on a
+  developer's machine. The configuration the lint and docs tiers read is new under `.github/`.
+- **A weekly "Update pins" workflow.** `.github/workflows/update.yml` calls BalrogsGate's update
+  workflow every Monday: the hook revisions in `.github/.pre-commit-config.yaml` move to the newest
+  release at least seven days old and the `go` directive to the newest Go, in one signed pull
+  request that the gate then judges.
+
+### Security
+
+- **The `go` directive is 1.27.5.** Go 1.27.1's `encoding/json` carries GO-2026-7038 (excessive
+  memory use while decoding), which `record`, `plist` and `report` reach. The vulnerability job that
+  was here ran on the newest Go whatever `go.mod` named, so it never saw this. BalrogsGate's Go
+  gate checks with the Go that `go.mod` names.
 
 ## [0.7.0] - 2026-12-24
 
 ### Added
+
 - `fileformat`: `Result.Document` has the title and the author a PDF gives itself, as UTF-8 without
   control characters. They come from the last document information dictionary, in an object stream too,
   and from the XMP metadata where that has none. Text strings are decoded by their byte order mark,
@@ -22,6 +45,7 @@ All notable changes are documented here, following
 ## [0.5.1] - 2026-12-22
 
 ### Fixed
+
 - `plist`: a crafted binary property list of a few hundred bytes could keep `Decode` busy without end,
   by arrays or dicts that each refer to the next one twice. What such sharing may add is now bounded,
   and past the bound the file is an error. A file that refers to each array and dict once is never
@@ -30,6 +54,7 @@ All notable changes are documented here, following
 ## [0.5.0] - 2026-12-22
 
 ### Added
+
 - `fileformat`: names the format of an ebook, comic or audiobook by its
   content, never its name: EPUB, MOBI/AZW, KF8 (AZW3), PalmDoc, PDF, FB2 (also
   zipped), DjVu, LIT, CBZ, CBR, CB7, M4B, M4A and MP3, and `unknown` for what
@@ -53,6 +78,7 @@ All notable changes are documented here, following
 Merged to `main` but never tagged: 0.5.0 is the first release that carries it.
 
 ### Added
+
 - The batch analogue of the `framework` stamp hook of 0.3.0, on the `batch`
   runtime (`Tool.Stamp`, same signature): a binding may supply a per-item stamp — typically a
   registry-sourced spindle (`host.id` / `disk_serial` / `volume_guid` /
@@ -73,6 +99,7 @@ Merged to `main` but never tagged: 0.5.0 is the first release that carries it.
 ## [0.3.0] - 2026-10-19
 
 ### Added
+
 - Evidence-asset identity on the record envelope: `record.Origin` gains
   `ImageSHA256`, `DiskSerial`, `DiskID` (image/disk-scoped) and `VolumeGUID`,
   `PartGUID`, `PartOffset` (volume-scoped), additive and `omitempty`. The
@@ -99,6 +126,7 @@ Merged to `main` but never tagged: 0.5.0 is the first release that carries it.
   security policy and a pull-request template.
 
 ### Fixed
+
 - The stale `gopinfo.Version` constant (`0.1.0` → `0.3.0`), so the batch
   summary's `pinfo` key and `pinfo-report --version` report the real runtime
   version the record tree was produced by. 0.2.0 and 0.2.1 report `0.1.0`.
@@ -109,11 +137,13 @@ Merged to `main` but never tagged: 0.5.0 is the first release that carries it.
 ## [0.2.1] - 2026-10-03
 
 ### Changed
+
 - The `go` directive is raised from 1.26.0 to 1.27.1 (#3).
 
 ## [0.2.0] - 2026-10-03
 
 ### Changed
+
 - **The module path is `github.com/Get-Sybers/gopinfo`**, capitalised as the
   organisation is; it was `github.com/get-sybers/gopinfo`. Every import of the
   module has to follow.
@@ -123,6 +153,7 @@ Merged to `main` but never tagged: 0.5.0 is the first release that carries it.
 ## [0.1.0] - 2026-09-28
 
 ### Added
+
 - `gopinfo` as a standalone module, standard library only: the shared core the
   get-sybers tools import instead of copying. Packages `framework`, `batch`,
   `record`, `diskimage`, `discover`, `knowledge`, `plist`, `families`,
