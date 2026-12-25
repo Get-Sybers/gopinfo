@@ -21,7 +21,7 @@ import "github.com/Get-Sybers/gopinfo/framework"
 ## Packages
 
 | Package | Purpose |
-|---|---|
+| --- | --- |
 | `framework` | the batch runtime the get-sybers tools share: env contract, discovery loop, record files, idempotency, one summary line, exit codes |
 | `batch` | the batch runtime whose `Process` writes through a provenance-stamping `*record.Writer` |
 | `record` | the common record shape and writer of the Linux Go tools |
@@ -46,19 +46,19 @@ over any `io.Reader`: a file, or an entry of `gomount stream`'s tar.
 
 ```go
 err := tarstream.Each(os.Stdin, func(e tarstream.Entry) error {
-	r, err := fileformat.Identify(e.R, fileformat.Options{Name: e.Name, Size: e.Size})
-	if err != nil {
-		return err // a failed read; a damaged file is a signal
-	}
-	if r.Format == fileformat.Unknown || r.Has(fileformat.Encrypted) || r.Has(fileformat.Mismatch) {
-		quarantine(e.Name, r)
-	}
-	return nil
+    r, err := fileformat.Identify(e.R, fileformat.Options{Name: e.Name, Size: e.Size})
+    if err != nil {
+        return err // a failed read; a damaged file is a signal
+    }
+    if r.Format == fileformat.Unknown || r.Has(fileformat.Encrypted) || r.Has(fileformat.Mismatch) {
+        quarantine(e.Name, r)
+    }
+    return nil
 })
 ```
 
 | `Format` | |
-|---|---|
+| --- | --- |
 | `epub` `mobi` `kf8` `mobi+kf8` `palmdoc` `pdf` `fb2` `fb2.zip` `djvu` `lit` | ebooks; `kf8` is AZW3, `mobi+kf8` a file holding both |
 | `cbz` `cbr` `cb7` | an archive whose members are images, with nothing beside them but the likes of `ComicInfo.xml` |
 | `m4b` `m4a` `mp3` | audio |
@@ -68,7 +68,7 @@ err := tarstream.Each(os.Stdin, func(e tarstream.Entry) error {
 | `unknown` | none of these |
 
 | `Signal` | |
-|---|---|
+| --- | --- |
 | `encrypted` | a password, or DRM: a PDF's `/Encrypt`, a MOBI's encryption type, an EPUB's `encryption.xml` when it covers more than fonts, protected tracks, locked archive members |
 | `truncated` | the file ends before its own structure does |
 | `corrupt` | that structure does not hold |
@@ -104,7 +104,7 @@ site — tool code never computes it. Alongside the existing `Image`, `Volume`,
 `FSUUID` and `Label`, `Origin` carries (additive, `omitempty`):
 
 | Field | Scope | Meaning |
-|---|---|---|
+| --- | --- | --- |
 | `ImageSHA256` | image | sha256 of the acquisition/container bytes |
 | `DiskSerial` | image | drive/device serial (EWF `sn`, VM container uuid); omitted for raw/dd/QCOW2 |
 | `DiskID` | disk | GPT disk GUID, or MBR disk signature (hex) |
@@ -141,14 +141,14 @@ While iterating across sibling checkouts, add a local `replace` to the
 consuming module — the get-sybers convention for in-development shared code
 (`go-standards.md` §2):
 
-```
+```text
 require github.com/Get-Sybers/gopinfo v0.0.0
 replace github.com/Get-Sybers/gopinfo => ../gopinfo
 ```
 
 Drop the `replace` once the version you need is tagged. Merging a pull request
-that raises `Version` in `gopinfo.go` tags and releases it, once CI has passed
-on `main`.
+that raises `Version` in `gopinfo.go` and adds that version's section to
+`CHANGELOG.md` tags and releases it, once CI has passed on `main`.
 
 ## Licence
 
