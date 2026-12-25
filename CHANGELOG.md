@@ -21,6 +21,13 @@ All notable changes are documented here, following
   `gopinfo.go` to it, so `scripts/release.sh` is gone. `make conform` stays as the gate on a
   developer's machine. The configuration the lint and docs tiers read is new under `.github/`.
 
+### Security
+
+- **The `go` directive is 1.27.5.** Go 1.27.1's `encoding/json` carries GO-2026-7038 (excessive
+  memory use while decoding), which `record`, `plist` and `report` reach. The vulnerability job that
+  was here ran on the newest Go whatever `go.mod` named, so it never saw this. BalrogsGate's Go
+  gate checks with the Go that `go.mod` names.
+
 ## [0.7.0] - 2026-12-24
 
 ### Added
