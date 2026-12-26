@@ -250,6 +250,14 @@ func TestItemNamesFoldExts(t *testing.T) {
 	if coll["/in/cap.pcap"] != "cap.pcap" || coll["/in/cap.pcapng"] != "cap.pcapng" {
 		t.Errorf("colliding captures should keep full names, got %v", coll)
 	}
+	// two that differ in what is folded, not in the extension, share no folder either
+	alike := tool.itemNames(root, []string{"/in/a b.pcap", "/in/a_b.pcap"})
+	if one, two := alike["/in/a b.pcap"], alike["/in/a_b.pcap"]; one == two || !strings.HasPrefix(one, "a_b.pcap-") {
+		t.Errorf("two captures share a folder: %v", alike)
+	}
+	if bare := tool.itemNames(root, []string{"/in/.pcap"}); bare["/in/.pcap"] != ".pcap" {
+		t.Errorf("a name that is all extension would leave the output root itself: %v", bare)
+	}
 	if plain := (Tool{}).itemNames(root, []string{"/in/cap.pcap"}); plain["/in/cap.pcap"] != "cap.pcap" {
 		t.Errorf("no-fold name = %q, want cap.pcap", plain["/in/cap.pcap"])
 	}

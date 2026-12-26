@@ -1,10 +1,15 @@
 package toolkit
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestPrefix(t *testing.T) {
@@ -61,6 +66,81 @@ func TestFoldName(t *testing.T) {
 	if got := FoldName("/in", long); len(got) > 200 {
 		t.Errorf("over-long name not truncated: %d chars", len(got))
 	}
+}
+
+// TestFoldNames: no two items share a folder, an item alone keeps its plain
+// name, and the hash is the one that DeezzDetections and the other tools give.
+func TestFoldNames(t *testing.T) {
+	names := FoldNames("/in", []string{"/in/a b", "/in/a_b", "/in/sub/c.raw", "/in/plain"})
+	if names["/in/plain"] != "plain" || names["/in/sub/c.raw"] != "sub_c.raw" {
+		t.Errorf("an item whose name is its own must keep it: %v", names)
+	}
+	for item, path := range map[string]string{"/in/a b": "/a b", "/in/a_b": "/a_b"} {
+		sum := sha256.Sum256([]byte(path))
+		if want := "a_b-" + hex.EncodeToString(sum[:16]); names[item] != want {
+			t.Errorf("%s = %q, want %q", item, names[item], want)
+		}
+	}
+
+	// an item that is called what another one becomes
+	sum := sha256.Sum256([]byte("/a b"))
+	taken := "/in/a_b-" + hex.EncodeToString(sum[:16])
+	names = FoldNames("/in", []string{"/in/a b", "/in/a_b", taken})
+	if left := Namesakes(names); len(left) > 0 {
+		t.Errorf("still shared: %v in %v", left, names)
+	}
+}
+
+// TestFoldNameKeepsCharactersWhole: a long name is cut before a character, or
+// the summary line, which is JSON, would name another folder.
+func TestFoldNameKeepsCharactersWhole(t *testing.T) {
+	for shift := range 4 {
+		name := FoldName("/in", "/in/"+strings.Repeat("a", shift)+strings.Repeat("é", 200))
+		if !utf8.ValidString(name) || len(name) > 200 {
+			t.Errorf("shift %d: %d bytes, valid %v: %q", shift, len(name), utf8.ValidString(name), name)
+		}
+	}
+	if got := FoldName("/in", "/in/..x/a"); got != "..x_a" {
+		t.Errorf("a folder whose name starts with two dots lies in the root: %q", got)
+	}
+}
+
+// FuzzFoldNames: whatever the evidence is called, each item has a folder of its
+// own, directly below the output root, and the same one in every run.
+func FuzzFoldNames(f *testing.F) {
+	f.Add("a b\na_b")
+	f.Add("a/b\na_b\na b\na:b")
+	f.Add("..\n.\n..x/a\n..x_a")
+	f.Add(strings.Repeat("é", 150) + "\n" + strings.Repeat("é", 151))
+	f.Fuzz(func(t *testing.T, list string) {
+		if len(list) > 1024 {
+			t.Skip()
+		}
+		seen := map[string]bool{}
+		var items []string
+		for _, name := range strings.Split(list, "\n") {
+			if item := filepath.Join("/in", name); strings.HasPrefix(item, "/in/") && !seen[item] {
+				seen[item] = true
+				items = append(items, item)
+			}
+		}
+		names := FoldNames("/in", items)
+		folders := map[string]string{}
+		for _, item := range items {
+			folder := names[item]
+			if other, taken := folders[folder]; taken {
+				t.Fatalf("%q and %q share the folder %q", item, other, folder)
+			}
+			folders[folder] = item
+			if filepath.Dir(filepath.Join("/out", folder)) != "/out" || folder == "" || len(folder) > 200 {
+				t.Fatalf("%q has the folder %q", item, folder)
+			}
+		}
+		slices.Reverse(items)
+		if again := FoldNames("/in", items); !maps.Equal(names, again) {
+			t.Fatalf("another order gives other names: %v and %v", names, again)
+		}
+	})
 }
 
 func TestEnsureWritableDir(t *testing.T) {

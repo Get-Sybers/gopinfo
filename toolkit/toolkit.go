@@ -7,12 +7,15 @@
 package toolkit
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"hash/fnv"
 	"os"
 	"path/filepath"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // Prefix derives the SCREAMING_SNAKE_CASE variable prefix from a tool name.
@@ -53,10 +56,11 @@ func EnsureWritableDir(dir string) error {
 // FoldName derives the per-item output folder name from the item's path
 // relative to the input root: path separators, whitespace and ':' fold to '_';
 // every other character is kept. An over-long name is truncated and suffixed
-// with a short hash so it stays unique.
+// with a short hash. Two items can fold to one name: FoldNames names all items
+// of a run so that none share a folder.
 func FoldName(root, item string) string {
 	rel, err := filepath.Rel(root, item)
-	if err != nil || rel == "." || rel == "" || strings.HasPrefix(rel, "..") {
+	if err != nil || rel == "." || !filepath.IsLocal(rel) {
 		rel = filepath.Base(item)
 	}
 	rel = filepath.ToSlash(rel)
@@ -72,11 +76,66 @@ func FoldName(root, item string) string {
 	if name == "" || name == "." || name == ".." {
 		name = "item"
 	}
-	const maxName = 200
 	if len(name) > maxName {
 		h := fnv.New32a()
 		h.Write([]byte(name))
-		name = fmt.Sprintf("%s-%08x", name[:maxName-9], h.Sum32())
+		name = suffixed(name, fmt.Sprintf("%08x", h.Sum32()))
 	}
 	return name
+}
+
+// maxName bounds the name of an output folder, in bytes.
+const maxName = 200
+
+// suffixed appends "-" and suffix to name, cut before a character so that both
+// fit in maxName.
+func suffixed(name, suffix string) string {
+	end := maxName - 1 - len(suffix)
+	if len(name) <= end {
+		return name + "-" + suffix
+	}
+	for end > 0 && !utf8.RuneStart(name[end]) {
+		end--
+	}
+	return name[:end] + "-" + suffix
+}
+
+// FoldNames gives every item its output folder name: FoldName, and a hash of
+// its path behind it where another item folds to the same one.
+func FoldNames(root string, items []string) map[string]string {
+	names := make(map[string]string, len(items))
+	for _, item := range items {
+		names[item] = FoldName(root, item)
+	}
+	SeparateNames(root, names)
+	return names
+}
+
+// SeparateNames changes names, which maps items to output folders, until no two
+// items share one: each that does gets a hash of its path below root. In a
+// shared folder the second item would count as done, and whoever made the
+// evidence could keep a file from being looked at by the name of another.
+func SeparateNames(root string, names map[string]string) {
+	// again until none meet: an item can be called what another becomes
+	for shared := Namesakes(names); len(shared) > 0; shared = Namesakes(names) {
+		for _, item := range shared {
+			sum := sha256.Sum256([]byte(strings.TrimPrefix(item, root)))
+			names[item] = suffixed(names[item], hex.EncodeToString(sum[:16]))
+		}
+	}
+}
+
+// Namesakes returns the items whose name another item has as well.
+func Namesakes(names map[string]string) []string {
+	owners := make(map[string][]string, len(names))
+	for item, name := range names {
+		owners[name] = append(owners[name], item)
+	}
+	var out []string
+	for _, items := range owners {
+		if len(items) > 1 {
+			out = append(out, items...)
+		}
+	}
+	return out
 }

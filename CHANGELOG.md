@@ -6,12 +6,32 @@ All notable changes are documented here, following
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-26
+
+**An input could keep another from being looked at, by its name alone.** Raise this in
+every tool that is built on `batch`, `framework` or `diskimage`, and run it again over
+evidence whose names you do not trust.
+
 ### Added
 
+- `toolkit.FoldNames`, `toolkit.SeparateNames` and `diskimage.ImageItemNames` name the
+  output folders of all inputs of a run together, so that no two share one.
+- **A fuzz test for these names**: whatever the evidence is called, each input has a
+  folder of its own, directly below the output root, and the same one in every run.
 - **The practices of the [OpenSSF](https://openssf.org/).** Its Scorecard runs every
   week and shows what it finds under *Security, Code scanning*. `SECURITY.md` says by
   when a report is answered, and GitHub's form for a private report is switched on. The
   scan reads a clone, because GitHub's archive of this repository leaves out `.github/`.
+
+### Fixed
+
+- **Both batch runtimes skipped an input whose name folds to that of another one.**
+  `a b` and `a_b` had the folder `a_b`, so the second counted as "output exists" and the
+  run still said `ok`. Each of them now has a hash of its path behind its name. An input
+  whose name is its own keeps the folder it had.
+- A long name was cut in the middle of a character, so the summary line named another
+  folder than the one on disk. A folder whose name starts with two dots was taken to lie
+  outside the input. An input called `.pcap` had its output in the output root itself.
 
 ## [0.7.1] - 2026-12-26
 
