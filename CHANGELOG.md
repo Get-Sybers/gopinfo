@@ -6,6 +6,8 @@ All notable changes are documented here, following
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-26
+
 ### Added
 
 - **MIT licence.** `LICENSE` (MIT, Copyright (c) 2026 Get-Sybers), the same text as gomount's, and a
@@ -24,6 +26,7 @@ All notable changes are documented here, following
   workflow every Monday: the hook revisions in `.github/.pre-commit-config.yaml` move to the newest
   release at least seven days old and the `go` directive to the newest Go, in one signed pull
   request that the gate then judges.
+- CI calls BalrogsGate v0.4.0 (was v0.2.0).
 
 ### Fixed
 
@@ -168,7 +171,10 @@ Merged to `main` but never tagged: 0.5.0 is the first release that carries it.
   `tarstream`, `tstamp`, `toolkit` and `report`, and the `pinfo-report`
   command (#1).
 
-[Unreleased]: https://github.com/Get-Sybers/gopinfo/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Get-Sybers/gopinfo/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/Get-Sybers/gopinfo/compare/v0.7.0...v0.7.1
+[0.7.0]: https://github.com/Get-Sybers/gopinfo/compare/v0.5.1...v0.7.0
+[0.5.1]: https://github.com/Get-Sybers/gopinfo/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/Get-Sybers/gopinfo/compare/78a7f41...v0.5.0
 [0.4.0]: https://github.com/Get-Sybers/gopinfo/compare/v0.3.0...78a7f41
 [0.3.0]: https://github.com/Get-Sybers/gopinfo/compare/v0.2.1...v0.3.0
