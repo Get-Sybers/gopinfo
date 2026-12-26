@@ -22,6 +22,7 @@ import (
 	"strings"
 	"time"
 	_ "time/tzdata" // zones resolve without relying on the host tzdata
+	"unicode/utf8"
 
 	"github.com/Get-Sybers/gopinfo/record"
 )
@@ -72,6 +73,24 @@ func Load(dir string) *Store {
 	return s
 }
 
+// maxName bounds a name in bytes. No system has a longer one for a host or an
+// account, and what is known here goes onto every record of the image: a
+// hostname file of 60 KB made 116 MB of 68 KB of log. The record of the file
+// it is from has all of it.
+const maxName = 255
+
+// name cuts a name to maxName, before a character.
+func name(s string) string {
+	if len(s) <= maxName {
+		return s
+	}
+	end := maxName
+	for end > 0 && !utf8.RuneStart(s[end]) {
+		end--
+	}
+	return s[:end]
+}
+
 type knowledgeRow struct {
 	RecordType string `json:"RecordType"`
 	Username   string `json:"Username"`
@@ -111,7 +130,7 @@ func (s *Store) loadFile(path string) bool {
 			if r.UID != nil && r.Username != "" {
 				uid := strconv.FormatInt(*r.UID, 10)
 				if _, dup := s.users[uid]; !dup {
-					s.users[uid] = r.Username
+					s.users[uid] = name(r.Username)
 				}
 				used = true
 			}
@@ -119,38 +138,38 @@ func (s *Store) loadFile(path string) bool {
 			if r.GID != nil && r.GroupName != "" {
 				gid := strconv.FormatInt(*r.GID, 10)
 				if _, dup := s.groups[gid]; !dup {
-					s.groups[gid] = r.GroupName
+					s.groups[gid] = name(r.GroupName)
 				}
 				used = true
 			}
 		case "hostname":
 			if s.Hostname == "" {
-				s.Hostname = r.Hostname
+				s.Hostname = name(r.Hostname)
 			}
 			used = true
 		case "machine_id":
 			if s.MachineID == "" {
-				s.MachineID = r.MachineID
+				s.MachineID = name(r.MachineID)
 			}
 			used = true
 		case "timezone":
 			if s.Timezone == "" && r.Timezone != "" {
-				s.Timezone = r.Timezone
+				s.Timezone = name(r.Timezone)
 			}
 			used = true
 		case "os_release":
 			if s.OS == "" {
 				if r.PrettyName != "" {
-					s.OS = r.PrettyName
+					s.OS = name(r.PrettyName)
 				} else if r.ID != "" {
-					s.OS = strings.TrimSpace(r.ID + " " + r.VersionID)
+					s.OS = name(strings.TrimSpace(r.ID + " " + r.VersionID))
 				}
 			}
 			used = true
 		case "fstab_entry":
 			if r.UUID != "" && r.MountPoint != "" {
 				if _, dup := s.mounts[strings.ToLower(r.UUID)]; !dup {
-					s.mounts[strings.ToLower(r.UUID)] = r.MountPoint
+					s.mounts[strings.ToLower(r.UUID)] = r.MountPoint // which can be 4096 bytes long
 				}
 				used = true
 			}

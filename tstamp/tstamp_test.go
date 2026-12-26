@@ -1,6 +1,7 @@
 package tstamp
 
 import (
+	"math"
 	"testing"
 	"time"
 )
@@ -87,5 +88,46 @@ func TestSyslog3164InNewYearOffsets(t *testing.T) {
 	got, ok = Syslog3164In("Dec 31 18:00:00", ref, west)
 	if !ok || ISO8601(got) != "2026-01-01T05:00:00.000000Z" {
 		t.Fatalf("-11 old-year line: %v %v", ok, ISO8601(got))
+	}
+}
+
+// FuzzTimes: whatever number the evidence has for a time, its text is one that the layout
+// reads back to the same time, or none. Of two, the later one never sorts first.
+func FuzzTimes(f *testing.F) {
+	f.Add(int64(1767225600), int64(481000000), int64(253402300799))
+	f.Add(int64(first), int64(0), int64(last+1))
+	f.Add(int64(math.MinInt64), int64(math.MaxInt64), int64(math.MaxInt64/86400+1))
+	f.Fuzz(func(t *testing.T, sec, nsec, other int64) {
+		read := func(what, s string, want time.Time) {
+			if s == "" {
+				return
+			}
+			if got, err := time.Parse(ISO8601Layout, s); err != nil || len(s) != len(ISO8601Layout) || !got.Equal(want.Truncate(time.Microsecond)) {
+				t.Errorf("%s: %q is read as %v, want %v (%v)", what, s, got, want, err)
+			}
+		}
+		nsec = max(0, nsec%1e9)
+		read("seconds", Unix(sec, nsec), time.Unix(sec, nsec))
+		read("days", Days(sec), time.Unix(sec*86400, 0))
+		read("microseconds", UnixMicros(sec), time.UnixMicro(sec))
+		if s := RFC3339Nano(time.Unix(sec, nsec)); s != "" {
+			if got, err := time.Parse(time.RFC3339Nano, s); err != nil || !got.Equal(time.Unix(sec, nsec)) {
+				t.Errorf("%q is read as %v (%v)", s, got, err)
+			}
+		}
+		if a, b := Unix(sec, 0), Unix(other, 0); a != "" && b != "" && sec < other && a > b {
+			t.Errorf("%q sorts behind %q", a, b)
+		}
+	})
+}
+
+func TestNoYearButFourDigits(t *testing.T) {
+	for _, sec := range []int64{first - 1, last + 1, math.MinInt64, math.MaxInt64} {
+		if got := Unix(sec, 0) + ISO8601(time.Unix(sec, 0)) + RFC3339Nano(time.Unix(sec, 0)); got != "" {
+			t.Errorf("%d: %q", sec, got)
+		}
+	}
+	if got := Unix(last, 0) + Unix(first, 0) + Days(last/86400) + Days(last/86400+1); got != "9999-12-31T23:59:59.000000Z0000-01-01T00:00:00.000000Z9999-12-31T00:00:00.000000Z" {
+		t.Errorf("the first and the last time: %q", got)
 	}
 }

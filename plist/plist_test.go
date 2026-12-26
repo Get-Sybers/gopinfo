@@ -1,6 +1,7 @@
 package plist
 
 import (
+	"bytes"
 	"encoding/binary"
 	"encoding/hex"
 	"strings"
@@ -124,21 +125,24 @@ func TestBinarySharedObjects(t *testing.T) {
 		}
 	}
 
-	// one long string and one block of data, each referred to 60,000 times
+	// one long string, or one block of data, referred to 60,000 times: 4 GB for
+	// whoever writes the values out
 	const refs = 60_000
-	array := []byte{0xaf, 0x12, 0, 1, 0xd4, 0xc0} // 2 * refs
+	array := []byte{0xaf, 0x12, 0, 0, 0xea, 0x60}
 	for range refs {
-		array = append(array, 0, 1, 0, 2)
+		array = append(array, 0, 1)
 	}
-	text := append([]byte{0x5f, 0x12, 0, 1, 0, 0}, make([]byte, 1<<16)...)
-	data := append([]byte{0x4f, 0x12, 0, 1, 0, 0}, make([]byte, 1<<16)...)
-	v, err := DecodeBinary(binaryOf(array, text, data))
-	if err != nil {
-		t.Fatal(err)
-	}
-	all := Array(v)
-	if len(all) != 2*refs || len(all[refs].(string)) != 1<<16 || len(all[refs+1].([]byte)) != 1<<16 {
-		t.Errorf("%d values", len(all))
+	for _, marker := range []byte{0x5f, 0x4f} {
+		long := append([]byte{marker, 0x12, 0, 1, 0, 0}, make([]byte, 1<<16)...)
+		if _, err := DecodeBinary(binaryOf(array, long)); err == nil {
+			t.Errorf("marker %#x: 64 KB at %d places", marker, refs)
+		}
+		// as any file has the names of its keys and its usual values
+		short := append([]byte{marker, 0x10, 60}, bytes.Repeat([]byte("k"), 60)...)
+		v, err := DecodeBinary(binaryOf(array, short))
+		if err != nil || len(Array(v)) != refs {
+			t.Errorf("marker %#x: 60 bytes at %d places: %d values (%v)", marker, refs, len(Array(v)), err)
+		}
 	}
 }
 
@@ -280,4 +284,51 @@ func TestXMLUTF16(t *testing.T) {
 	if _, err := Decode([]byte(`<?xml version="1.0" encoding="ISO-8859-1"?><plist version="1.0"><dict/></plist>`)); err == nil || !strings.Contains(err.Error(), "not supported") {
 		t.Fatalf("an unsupported encoding must be refused clearly: %v", err)
 	}
+}
+
+// FuzzDecode: whatever the bytes, a property list gives a value or an error. The value
+// holds no more text than the file accounts for, and it can be written as JSON.
+func FuzzDecode(f *testing.F) {
+	b, err := hex.DecodeString(pyBinary)
+	if err != nil {
+		f.Fatal(err)
+	}
+	f.Add(b)
+	f.Add([]byte(xmlJob))
+	f.Add(binaryOf([]byte{0xd2, 0, 1, 0, 2, 0, 2, 0, 1}, []byte("\x51a"), []byte("\x51b")))
+	f.Fuzz(func(t *testing.T, b []byte) {
+		v, err := Decode(b)
+		if err != nil {
+			if v != nil {
+				t.Errorf("%v beside the error %v", v, err)
+			}
+			return
+		}
+		if n := textOf(v); n > 2*(maxText*len(b)+maxShared) { // twice: UTF-16 grows as UTF-8
+			t.Errorf("%d bytes of text from %d", n, len(b))
+		}
+		if s := Render(v); s == "" && v != nil && v != "" {
+			t.Errorf("%#v is written as nothing", v)
+		}
+	})
+}
+
+// textOf is how much text and data a value holds, counted at every place.
+func textOf(v any) int {
+	n := 0
+	switch v := v.(type) {
+	case string:
+		n = len(v)
+	case []byte:
+		n = len(v)
+	case []any:
+		for _, e := range v {
+			n += textOf(e)
+		}
+	case map[string]any:
+		for k, e := range v {
+			n += len(k) + textOf(e)
+		}
+	}
+	return n
 }

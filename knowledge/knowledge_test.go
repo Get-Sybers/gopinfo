@@ -1,8 +1,10 @@
 package knowledge
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -58,5 +60,27 @@ func TestAbsentStore(t *testing.T) {
 	var s *Store
 	if s.Username("0") != "" || s.Location() != nil || s.Host() != nil {
 		t.Fatal("nil store must resolve nothing")
+	}
+}
+
+// What the store knows goes onto every record of the image, so no name is long.
+func TestNamesAreBounded(t *testing.T) {
+	dir, long := t.TempDir(), strings.Repeat("é", 30_000)
+	rows := fmt.Sprintf(`{"RecordType":"hostname","Hostname":%[1]q}
+{"RecordType":"machine_id","MachineID":%[1]q}
+{"RecordType":"timezone","Timezone":%[1]q}
+{"RecordType":"os_release","ID":%[1]q,"VersionID":"1"}
+{"RecordType":"account","Username":%[1]q,"UID":0}
+{"RecordType":"group","GroupName":%[1]q,"GID":0}
+`, long)
+	if err := os.WriteFile(filepath.Join(dir, "a.jsonl"), []byte(rows), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := Load(dir)
+	h := s.Host()
+	for _, got := range []string{h.Hostname, h.MachineID, h.Timezone, h.OS, s.Username("0"), s.Groupname("0")} {
+		if len(got) != maxName-1 || !strings.HasPrefix(long, got) {
+			t.Errorf("%d bytes: %.20q", len(got), got)
+		}
 	}
 }
