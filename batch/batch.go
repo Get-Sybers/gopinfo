@@ -324,8 +324,9 @@ func Run(t Tool, o Options, getenv func(string) string, stdout io.Writer) int {
 		return finish("nothing", 1)
 	}
 
+	names := toolkit.FoldNames(cfg.InputDir, items)
 	for _, item := range items {
-		itemDir := filepath.Join(cfg.OutDir, toolkit.FoldName(cfg.InputDir, item))
+		itemDir := filepath.Join(cfg.OutDir, names[item])
 		final := filepath.Join(itemDir, t.fileBase()+".jsonl")
 		if !cfg.Force {
 			if st, serr := os.Stat(final); serr == nil && st.Mode().IsRegular() {

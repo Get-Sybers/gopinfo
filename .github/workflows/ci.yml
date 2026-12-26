@@ -98,6 +98,7 @@ jobs:
     uses: Get-Sybers/BalrogsGate/.github/workflows/reusable-go.yml@v0.5.0
     permissions:
       contents: read
+      issues: write # what a fuzz test finds is logged as an issue
     with:
       cross: windows/amd64 darwin/arm64
 

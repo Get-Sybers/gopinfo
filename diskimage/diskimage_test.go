@@ -1,6 +1,9 @@
 package diskimage
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestIsImageItem(t *testing.T) {
 	cases := map[string]bool{
@@ -23,5 +26,18 @@ func TestImageItemName(t *testing.T) {
 	}
 	if got := ImageItemName("/in", "/in/plain.e01"); got != "plain.e01" {
 		t.Errorf("ImageItemName = %q, want plain.e01", got)
+	}
+}
+
+// TestImageItemNames: an image cannot hide behind another one's folder, and is
+// named the same whether the run is over one of them or over all.
+func TestImageItemNames(t *testing.T) {
+	names := ImageItemNames("/in", []string{"/in/disk 1.raw", "/in/disk_1.raw", "/in/c.raw"})
+	if names["/in/c.raw"] != "c.raw" {
+		t.Errorf("an image whose name is its own must keep it: %v", names)
+	}
+	first, second := names["/in/disk 1.raw"], names["/in/disk_1.raw"]
+	if first == second || !strings.HasPrefix(first, "disk_1.raw-") || !strings.HasPrefix(second, "disk_1.raw-") {
+		t.Errorf("two images share a folder: %v", names)
 	}
 }

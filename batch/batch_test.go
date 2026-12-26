@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -347,5 +348,27 @@ func TestBatchStampHook(t *testing.T) {
 	rec3 := readRec(t, filepath.Join(out3, "wtmp", "faketool.jsonl"))
 	if rec3.Origin != nil || rec3.Host != nil {
 		t.Fatalf("no-hook loose evidence must leave Origin/Host unset: %+v", rec3.Envelope)
+	}
+}
+
+// TestBatchLooksAtNamesakes: two inputs whose names fold to one folder are both
+// examined. In a shared one the second would count as done.
+func TestBatchLooksAtNamesakes(t *testing.T) {
+	in, _, env := dirs(t)
+	names := []string{"a b", "a_b"}
+	for _, name := range names {
+		write(t, in, name, "body of "+name)
+	}
+	_, sum, raw := runFake(t, env)
+	if sum.Processed != 2 || sum.Skipped != 0 {
+		t.Errorf("processed %d, skipped %d of two inputs: %s", sum.Processed, sum.Skipped, raw)
+	}
+	for _, name := range names {
+		if !slices.ContainsFunc(sum.Outputs, func(dir string) bool {
+			b, err := os.ReadFile(filepath.Join(dir, "faketool.jsonl"))
+			return err == nil && strings.Contains(string(b), "body of "+name)
+		}) {
+			t.Errorf("%q was never looked at: %v", name, sum.Outputs)
+		}
 	}
 }

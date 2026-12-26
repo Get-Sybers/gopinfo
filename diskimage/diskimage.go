@@ -25,6 +25,8 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+
+	"github.com/Get-Sybers/gopinfo/toolkit"
 )
 
 // ImageExt matches every container gomount decodes, by extension.
@@ -74,10 +76,11 @@ func DiscoverImages(dir string) []string {
 
 // ImageItemName folds an image path (relative to the input root) into one
 // output folder name, the batch runtime's item-naming rule: separators,
-// whitespace and ':' become '_'.
+// whitespace and ':' become '_'. Two images can fold to one name:
+// ImageItemNames names all images of a run so that none share a folder.
 func ImageItemName(root, image string) string {
 	rel, err := filepath.Rel(root, image)
-	if err != nil || rel == "." || rel == "" || strings.HasPrefix(rel, "..") {
+	if err != nil || rel == "." || !filepath.IsLocal(rel) {
 		rel = filepath.Base(image)
 	}
 	var b strings.Builder
@@ -92,6 +95,19 @@ func ImageItemName(root, image string) string {
 		return s
 	}
 	return "image"
+}
+
+// ImageItemNames gives every image its output folder name: ImageItemName, and a
+// hash of its path behind it where another image folds to the same one. A run
+// over one image of several passes them all, or that image gets another name
+// than in a run over all.
+func ImageItemNames(root string, images []string) map[string]string {
+	names := make(map[string]string, len(images))
+	for _, image := range images {
+		names[image] = ImageItemName(root, image)
+	}
+	toolkit.SeparateNames(root, names)
+	return names
 }
 
 // MaterialiseImage pulls the artefact sets out of image into the scratch

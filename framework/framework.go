@@ -263,26 +263,24 @@ func loadConfig(t Tool, getenv func(string) string) (*Config, error) {
 
 // itemNames maps every item to its output folder name, dropping any FoldExts.
 // Two items that differ only by such an extension (cap.pcap and cap.pcapng)
-// would collide, so those keep their full name — never a silent skip of the
+// would collide, so those keep their full name, and two whose full names fold to
+// one (a b and a_b) take a hash of their path — never a silent skip of the
 // second as "already done". With no FoldExts every item keeps its full name.
 func (t Tool) itemNames(root string, items []string) map[string]string {
 	names := make(map[string]string, len(items))
-	owners := make(map[string][]string, len(items))
 	for _, item := range items {
 		name := toolkit.FoldName(root, item)
 		if ext := filepath.Ext(name); t.FoldExts[strings.ToLower(ext)] {
-			name = strings.TrimSuffix(name, ext)
-		}
-		names[item] = name
-		owners[name] = append(owners[name], item)
-	}
-	for _, its := range owners {
-		if len(its) > 1 {
-			for _, item := range its {
-				names[item] = toolkit.FoldName(root, item)
+			if stem := strings.TrimSuffix(name, ext); stem != "" && stem != "." && stem != ".." {
+				name = stem
 			}
 		}
+		names[item] = name
 	}
+	for _, item := range toolkit.Namesakes(names) {
+		names[item] = toolkit.FoldName(root, item)
+	}
+	toolkit.SeparateNames(root, names)
 	return names
 }
 
