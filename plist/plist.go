@@ -41,6 +41,10 @@ const (
 	// maxShared is how far a binary property list may unfold beyond its own
 	// size by referring to one array or dict from several places.
 	maxShared = 1 << 20
+	// maxText is how many times its size the texts and data of one may have
+	// when each is counted at every place that refers to it, beyond maxShared.
+	// Keys are referred to from many places, by no more than two bytes each.
+	maxText = 32
 )
 
 // appleEpoch is 2001-01-01T00:00:00Z, the zero of a plist date.
@@ -71,6 +75,7 @@ type binDecoder struct {
 	visiting map[uint64]bool
 	scalars  map[int]any // strings and data by offset: many references, one value
 	left     int         // values and bytes still to be handed out
+	text     int         // bytes of text and data that may still be referred to
 }
 
 // spend takes n values or bytes off what is left. A file that refers to each
@@ -86,8 +91,13 @@ func (d *binDecoder) spend(n int) error {
 }
 
 // scalar returns the string or data of size bytes at off, made once however
-// often it is referred to.
+// often it is referred to. Whoever writes the values out writes it at each
+// place, so that is bounded, too.
 func (d *binDecoder) scalar(off, size int, read func() any) (any, error) {
+	if size > d.text {
+		return nil, errors.New("plist: one text at too many places")
+	}
+	d.text -= size
 	if v, ok := d.scalars[off]; ok {
 		return v, nil
 	}
@@ -101,9 +111,8 @@ func (d *binDecoder) scalar(off, size int, read func() any) (any, error) {
 
 // DecodeBinary parses a bplist00 property list. Every offset and count is
 // bounds-checked; a reference cycle, a nesting deeper than maxDepth, or
-// shared arrays and dicts that unfold far beyond the file's size are an
-// error. Data referred to more than once is one slice: read it, do not write
-// to it.
+// shared values that unfold far beyond the file's size are an error. Data
+// referred to more than once is one slice: read it, do not write to it.
 func DecodeBinary(b []byte) (any, error) {
 	if !IsBinary(b) {
 		return nil, errors.New("plist: not a binary property list")
@@ -121,6 +130,7 @@ func DecodeBinary(b []byte) (any, error) {
 		visiting: map[uint64]bool{},
 		scalars:  map[int]any{},
 		left:     len(b) + maxShared,
+		text:     maxText*len(b) + maxShared,
 	}
 	top := binary.BigEndian.Uint64(t[16:24])
 	if d.offSize < 1 || d.offSize > 8 || d.refSize < 1 || d.refSize > 8 {
@@ -129,7 +139,8 @@ func DecodeBinary(b []byte) (any, error) {
 	if d.nObjects == 0 || d.nObjects > uint64(len(b)) {
 		return nil, fmt.Errorf("plist: %d objects in %d bytes", d.nObjects, len(b))
 	}
-	if d.table < 8 || d.table+d.nObjects*uint64(d.offSize) > uint64(len(b)-trailerSize) {
+	end := uint64(len(b) - trailerSize)
+	if d.table < 8 || d.table > end || d.nObjects > (end-d.table)/uint64(d.offSize) {
 		return nil, errors.New("plist: offset table outside the file")
 	}
 	if top >= d.nObjects {

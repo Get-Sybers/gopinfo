@@ -8,6 +8,10 @@
 // Naive timestamps (a syslog line has no zone) are recorded as UTC verbatim —
 // the imaged host's zone is context byakugan applies (gohost extracts it),
 // never guessed here.
+//
+// The layouts have four digits for the year. Evidence can hold a number for
+// any other, by damage or on purpose, and no reader of the layout takes the
+// text of such a time. It is no time here: "".
 package tstamp
 
 import (
@@ -19,9 +23,20 @@ import (
 // 8601, UTC, fixed microseconds.
 const ISO8601Layout = "2006-01-02T15:04:05.000000Z"
 
+// The seconds of the years 0000 to 9999, counted from 1970.
+const (
+	first = -62167219200
+	last  = 253402300799
+)
+
+// known tells whether t is a time, and one that the layouts have room for.
+func known(t time.Time) bool {
+	return !t.IsZero() && t.Unix() >= first && t.Unix() <= last
+}
+
 // ISO8601 renders t in the fixed layout; a zero time renders as "".
 func ISO8601(t time.Time) string {
-	if t.IsZero() {
+	if !known(t) {
 		return ""
 	}
 	return t.UTC().Format(ISO8601Layout)
@@ -29,8 +44,8 @@ func ISO8601(t time.Time) string {
 
 // Unix renders an epoch seconds + nanoseconds pair; zero renders as "".
 func Unix(sec, nsec int64) string {
-	if sec == 0 && nsec == 0 {
-		return ""
+	if sec == 0 && nsec == 0 || sec < first || sec > last {
+		return "" // time.Unix would turn some far seconds into near ones
 	}
 	return ISO8601(time.Unix(sec, nsec))
 }
@@ -46,7 +61,7 @@ func UnixMicros(us int64) string {
 // Days renders a days-since-epoch count (shadow(5) fields); 0 and negative
 // render as "".
 func Days(days int64) string {
-	if days <= 0 {
+	if days <= 0 || days > last/86400 {
 		return ""
 	}
 	return ISO8601(time.Unix(days*86400, 0))
@@ -129,7 +144,7 @@ func FlexibleIn(s string, loc *time.Location) (time.Time, bool) {
 // RFC3339Nano renders t as UTC RFC3339 with nanosecond precision, or "" for the
 // zero time — the rendering the Windows artefact records use.
 func RFC3339Nano(t time.Time) string {
-	if t.IsZero() {
+	if !known(t) {
 		return ""
 	}
 	return t.UTC().Format(time.RFC3339Nano)

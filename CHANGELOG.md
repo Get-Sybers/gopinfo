@@ -6,6 +6,32 @@ All notable changes are documented here, following
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-26
+
+Three things that a file in the evidence could do to every tool which reads it with
+gopinfo. The fuzz tests of godaemonhunter and gowindowlicker found them.
+
+### Added
+
+- **Fuzz tests** for property lists and for times. A property list gives a value or an
+  error, and no more text than the file accounts for. The text of a time is read back as
+  the same time, and of two times the later never sorts first.
+
+### Fixed
+
+- **A property list of 41 bytes ended the run** with a panic. Its offset table lay near
+  2^64, where the sum with its length is small again. Any user of a Mac can put one into
+  `~/Library/LaunchAgents`.
+- **A property list of 371 bytes could unfold to 150 MB of text**, and one of 32 KB to a
+  gigabyte, by referring to one text from many places. That is an error now, beyond 32
+  times the size of the file and 1 MiB.
+- **A time after the year 9999 or before the year 0 has no text any more.** It had one
+  with another number of digits, which sorts wrong and which nothing reads back. A number
+  of days or seconds far out of range could even come out as a time of our days.
+- **A name that `knowledge` takes from the evidence has 255 bytes at most**, of a host, an
+  account, a group, a time zone or a system. It goes onto every record: an
+  `/etc/hostname` of 60 KB made 116 MB out of 68 KB of log.
+
 ## [0.8.0] - 2026-12-26
 
 **An input could keep another from being looked at, by its name alone.** Raise this in
