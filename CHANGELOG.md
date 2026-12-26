@@ -6,6 +6,10 @@ All notable changes are documented here, following
 
 ## [Unreleased]
 
+### Changed
+
+- CI calls BalrogsGate v0.8.0 (was v0.5.0).
+
 ## [0.8.1] - 2026-12-26
 
 Three things that a file in the evidence could do to every tool which reads it with
